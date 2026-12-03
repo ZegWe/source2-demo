@@ -6,14 +6,14 @@ use crate::stream::field_path::{FieldOp, FieldPathCodec};
 
 pub(crate) struct FieldReader {
     codec: FieldPathCodec,
-    paths_buf: [FieldPath; 8192],
+    paths_buf: Vec<FieldPath>,
 }
 
 impl Default for FieldReader {
     fn default() -> Self {
         FieldReader {
             codec: FieldPathCodec::default(),
-            paths_buf: [FieldPath::default(); 8192],
+            paths_buf: Vec::with_capacity(8192),
         }
     }
 }
@@ -50,7 +50,8 @@ impl FieldReader {
 
     #[inline(always)]
     fn read_paths(&mut self, reader: &mut SliceReader) -> usize {
-        let mut i = 0;
+        // Entity updates can contain more than 8192 field paths.
+        self.paths_buf.clear();
         let mut fp = FieldPath::default();
         reader.refill();
         loop {
@@ -59,10 +60,9 @@ impl FieldReader {
                 break;
             }
             op.execute(reader, &mut fp);
-            self.paths_buf[i] = fp;
-            i += 1;
+            self.paths_buf.push(fp);
             reader.refill();
         }
-        i
+        self.paths_buf.len()
     }
 }
